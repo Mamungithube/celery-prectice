@@ -1,0 +1,62 @@
+version: '3.8'
+
+services:
+  redis:
+    image: redis:alpine
+    ports:
+      - "6380:6379"
+    networks:
+      - app-network
+    volumes:
+      - redis_data:/data
+
+  web:
+    build: .
+    command: python manage.py runserver 0.0.0.0:8000
+    volumes:
+      - .:/code
+    ports:
+      - "8000:8000"
+    depends_on:
+      - redis
+    networks:
+      - app-network
+    environment:
+      - REDIS_HOST
+      - EMAIL
+      - EMAIL_PASSWORD
+
+  celery:
+    build: .
+    command: celery -A celary worker --pool=solo --loglevel=info
+    volumes:
+      - .:/code
+    depends_on:
+      - redis
+    networks:
+      - app-network
+    environment:
+      - REDIS_HOST
+      - EMAIL
+      - EMAIL_PASSWORD
+
+  beat:
+    build: .
+    command: celery -A celary beat --loglevel=info
+    volumes:
+      - .:/code
+    depends_on:
+      - redis
+    networks:
+      - app-network
+    environment:
+      - REDIS_HOST
+      - EMAIL
+      - EMAIL_PASSWORD
+
+networks:
+  app-network:
+    driver: bridge
+
+volumes:
+  redis_data:
